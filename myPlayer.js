@@ -17,6 +17,7 @@ export class Player extends ActionSprite {
         this.damageModifier = 0;
         this.defenceModifier = 0;
         this.items = [];
+        this.deepestLevel = 0;
         this.coolDownValue = this.endAnimationDelay;
         this.attackCoolDown = 0;
     }

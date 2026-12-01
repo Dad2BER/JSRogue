@@ -1,6 +1,6 @@
 import { TileMap } from "./tileMap.js";
 import { LootGenerator } from "./lootGenerator.js";
-import { rat, troll, giant, orc, dragon, ratSubtypeNames, trollSubtypeNames } from "./monster.js";
+import { rat, troll, giant, orc, dragon, monsterType, ratSubtypeNames, trollSubtypeNames } from "./monster.js";
 
 export class DungeonLevel extends TileMap {
     constructor(width, height, potionDictionary, scrollDictionary) {
@@ -68,20 +68,22 @@ export class DungeonLevel extends TileMap {
         let percent = this.diceBag.percent();
         let rMonster = null;
         if (percent < empty) { rMonster = null; } 
-        else if (percent <= ratPct) { rMonster = new rat(pt.x, pt.y, this.diceBag.intBetween(0, ratSubtypeNames.length-1)); }
-        else if (percent <= trollPct) { rMonster = new troll(pt.x, pt.y, this.diceBag.intBetween(0, trollSubtypeNames.length-1)); }
+        //Tougher rat and troll subtypes only show up deeper in the dungeon
+        else if (percent <= ratPct) { rMonster = new rat(pt.x, pt.y, this.diceBag.intBetween(0, Math.min(ratSubtypeNames.length-1, difficulty))); }
+        else if (percent <= trollPct) { rMonster = new troll(pt.x, pt.y, this.diceBag.intBetween(0, Math.min(trollSubtypeNames.length-1, Math.floor(difficulty/2)))); }
         else if (percent <= giantPct) { rMonster = new giant(pt.x, pt.y, 0); }
         else if (percent <= orcPct) { rMonster = new orc(pt.x, pt.y, 0); }
         else { rMonster = new dragon(pt.x, pt.y, 0); }
         if (rMonster != null) {
             let difficultyMultiplier = Math.sqrt(difficulty)+1;
             rMonster.hitPoints = Math.floor(difficultyMultiplier)*rMonster.hitPoints;
-            rMonster.meleDamage += difficulty;
+            rMonster.meleDamage += Math.floor(difficulty/2);
         }
         return rMonster;
     }
 
     populateLevel(difficulty) {
+        this.difficulty = difficulty;
         //Monsters go in every room, except the first (to make it safe for the player)
         for(let i=1; i<this.rooms.length; i++) {
             let pt = this.getRandomRoomPoint(i);
@@ -116,7 +118,7 @@ export class DungeonLevel extends TileMap {
                 this.monsters.splice(index, 1);
             }
         })
-        this.items.forEach((item)=> {
+        this.items.forEach((item, index)=> {
             item.draw(context);
             if (item.markedForDeletion) { this.items.splice(index, 1);}
         }) 
@@ -138,17 +140,31 @@ export class DungeonLevel extends TileMap {
     itemCollisions(hitBox)    { return this.overlapItems(this.items, hitBox); }
 
     removeItem(item) { this.items.splice(this.items.indexOf(item), 1); }
-    removeMonster(monster) { this.monster.splice(this.monsters.indexOf(monster), 1); }
+    removeMonster(monster) { this.monsters.splice(this.monsters.indexOf(monster), 1); }
 
     openChest(chest) { 
         chest.open();
         let rect = chest.getHitBox();
-        this.lootGenerator.generateJitterLoot(this.items, rect.expand(16), 2, 2, 2, 0);
+        let maxGold = 2 + Math.floor(this.difficulty/5);
+        this.lootGenerator.generateJitterLoot(this.items, rect.expand(16), maxGold, 2, 2, 0, this.difficulty);
     }
 
 
 
     
+    //Loot dropped when a monster dies, tougher monsters drop more
+    dropMonsterLoot(monster) {
+        let gold = 1, potions = 0, scrolls = 0, chests = 0;
+        switch(monster.type) {
+            case monsterType.RAT:    gold = 1; break;
+            case monsterType.TROLL:
+            case monsterType.ORC:    gold = 1; potions = 1; break;
+            case monsterType.GIANT:  gold = 2; potions = 1; scrolls = 1; break;
+            case monsterType.DRAGON: gold = 3; potions = 1; scrolls = 1; chests = 1; break;
+        }
+        this.lootGenerator.generateJitterLoot(this.items, monster.getHitBox().expand(16), gold, potions, scrolls, chests, this.difficulty);
+    }
+
     showRoom(room) {
         super.showRoom(room);
         let roomRect = room.getHitBox();

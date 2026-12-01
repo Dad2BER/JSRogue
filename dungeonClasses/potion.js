@@ -46,9 +46,15 @@ export class PotionDictionary {
         return RVal;
     }
 
+    //Weighted so healing potions are the most common
     getRandom() {
-        let randomPotion = this.potions[this.diceBag.intBetween(0, this.potions.length -1)];  
-        return new Potion(0, 0, randomPotion.color, randomPotion.effect); 
+        let roll = this.diceBag.percent();
+        let effect = potionEffect.RANDOM;
+        if      (roll <= 35) { effect = potionEffect.HEAL; }
+        else if (roll <= 55) { effect = potionEffect.POISON; }
+        else if (roll <= 70) { effect = potionEffect.STRENGTH; }
+        else if (roll <= 85) { effect = potionEffect.DEXTARITY; }
+        return new Potion(0, 0, this.getColor(effect), effect); 
     }
 
 }
