@@ -28,7 +28,7 @@ class Monster extends MovingSprite{
             case monsterType.RAT: this.name = ratSubtypeNames[subtype] + " Rat"; break;
             case monsterType.TROLL: this.name = trollSubtypeNames[subtype] + " Troll"; break;
             case monsterType.GIANT: this.name = "Giant"; break;
-            case monsterSpeed.ORC: this.name = "Orc"; break;
+            case monsterType.ORC: this.name = "Orc"; break;
             case monsterType.DRAGON: this.name = "Dragon"; break;
             default: this.name = "Unknown"; break;
         }
@@ -93,8 +93,8 @@ export class giant extends Monster{ constructor(x,y,subtype) { super(x,y,
                  diceBag.roll(subtype+1, sidedDice.d8), diceBag.roll(subtype+2, sidedDice.d4), 1500); }}
 export class orc extends Monster{ constructor(x,y,subtype) { super(x,y,
                  monsterType.ORC, subtype, monsterSpeed.ORC,
-                 diceBag.roll(subtype+1, sidedDice.d6), diceBag.roll(1, sidedDice.d10)+subtype, diceBag.intBetween(500, 1500)); }}
+                 diceBag.roll(subtype+1, sidedDice.d6), diceBag.roll(1, sidedDice.d10)+subtype, diceBag.intBetween(1000, 1500)); }}
 export class dragon extends Monster{ constructor(x,y,subtype) { super(x,y,
                 monsterType.DRAGON, subtype, monsterSpeed.DRAGON,
-                diceBag.roll((subtype+1), sidedDice.d10), diceBag.roll(subtype+2, sidedDice.d10), diceBag.intBetween(10,300)); }}
+                diceBag.roll((subtype+1), sidedDice.d10), diceBag.roll(subtype+2, sidedDice.d10), diceBag.intBetween(1500, 2500)); }}
 

@@ -84,6 +84,7 @@ export class MyGame extends Game {
                 used = true;
                 this.dungeon.goDown(this.player);
                 this.storyText.addLine("You decend to level " + (this.dungeon.levelIndex+1).toString());
+                if (this.dungeon.levelIndex > this.player.deepestLevel) { this.levelUpPlayer(); }
             }
             else if (goDown == false && stair.frameX == binary.UP) {
                 used = true;
@@ -97,19 +98,31 @@ export class MyGame extends Game {
         return used;
     }
 
+    //First time reaching a new depth makes the player tougher
+    levelUpPlayer() {
+        this.player.deepestLevel = this.dungeon.levelIndex;
+        this.player.maxHitPoints += 3;
+        this.player.hitPoints += 3;
+        this.storyText.addLine("Surviving this deep toughens you. Max HP is now " + this.player.maxHitPoints + ".");
+        if (this.player.deepestLevel % 3 == 0) {
+            this.player.maxDamage += 1;
+            this.storyText.addLine("Your blows land harder.");
+        }
+    }
+
     quaffPotion() {
         let effect = this.playerCanvas.quaffPotion();
         if (effect != null) {
             this.storyText.addLine("You drank a " + potionEffectText[effect] + " potion.");
             if (effect == potionEffect.RANDOM) {
                 this.storyText.addLine("Wild uncontrollable things happen...");
-                if (this.diceBag.percent() < 20) { //Potentail to reset all stats
+                if (this.diceBag.percent() <= 10) { //Potentail to reset all stats
                     this.storyText.addLine("For better or worse, you feel normal again.");
                     this.player.resetStats();
                 }
                 else { //Pick something else
                     while (effect == potionEffect.RANDOM) { 
-                        effect = this.diceBag.intBetween(1, potionEffectText.length); 
+                        effect = this.diceBag.intBetween(1, potionEffectText.length-1); 
                     } 
                 }
             }
@@ -119,7 +132,7 @@ export class MyGame extends Game {
                     this.player.defenceModifier += 1;
                     break;
                 case potionEffect.HEAL:
-                    let heal = this.diceBag.intBetween(1, 6);
+                    let heal = this.diceBag.intBetween(3, 6) + Math.floor(this.player.maxHitPoints/4);
                     if (this.player.maxHitPoints - this.player.hitPoints < heal) {
                         heal = this.player.maxHitPoints - this.player.hitPoints;
                     }
@@ -149,7 +162,7 @@ export class MyGame extends Game {
             this.storyText.addLine("You read a " + scrollEffectText[effect] + " scroll");
             if (effect == scrollEffect.RANDOM) {
                 this.storyText.addLine("Wild uncontrollable things happen...");
-                while (effect == scrollEffect.RANDOM) { effect = this.diceBag.intBetween(1, scrollEffectText.length); } //Now we pick something else
+                while (effect == scrollEffect.RANDOM) { effect = this.diceBag.intBetween(1, scrollEffectText.length-1); } //Now we pick something else
             }
             switch (effect) {
                 case scrollEffect.IDENTIFY:
@@ -211,6 +224,7 @@ export class MyGame extends Game {
     updateCombat() {
         let monsters = this.dungeon.currentLevel.monsterCollisions(this.player.getHitBox());
         monsters.forEach((monster)=> { 
+            if (monster.markedForDeletion) { return; } //Already dead, waiting to be removed
             //Notice that the player can only attack monsters they overlap with, so this is a mele attack
             //Also the canAttack will get set to false after the first attack so player will only attack the first monster
             //Also the player always gets initiative, so if the player hits the monster the monster resets cooldown 
@@ -222,7 +236,7 @@ export class MyGame extends Game {
                     if (monster.takeDamage(playerDamage) <= 0) { //Did we kill the monster
                         this.storyText.addLine("You killed the " + monster.name);
                         monster.markedForDeletion = true;
-                        this.dungeon.currentLevel.lootGenerator.generateJitterLoot(this.dungeon.currentLevel.items, monster.getHitBox().expand(16),1,0,0,0);
+                        this.dungeon.currentLevel.dropMonsterLoot(monster);
                     }
                     else {
                         this.storyText.addLine("You hit the " + monster.name + " for " + playerDamage + " damage");
@@ -287,10 +301,12 @@ export class MyGame extends Game {
             missle.update(deltaTime);
             let hitMosters = this.dungeon.currentLevel.monsterCollisions(missle.getHitBox());
             hitMosters.forEach((monster, index) => {
+                if (monster.markedForDeletion) { return; } //Already dead, waiting to be removed
                 let fireBallDamage = this.diceBag.d6() + 1;
-                if (monster.takeDamage(fireBallDamage) < 0) { //Did we kill the monster
+                if (monster.takeDamage(fireBallDamage) <= 0) { //Did we kill the monster
                     this.storyText.addLine("Fireball killed the " + monster.name);
                     monster.markedForDeletion = true;
+                    this.dungeon.currentLevel.dropMonsterLoot(monster);
                 }
                 else {
                     this.storyText.addLine("Fireball hit the " + monster.name + " for " + fireBallDamage + " damage");
